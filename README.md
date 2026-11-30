@@ -17,6 +17,7 @@ MODE=online  ./k8s-lab-install.sh base  192.168.10.73 192.168.10.74 ...   # her 
 MODE=online  ./k8s-lab-install.sh init  192.168.10.73                     # controller
 MODE=online  ./k8s-lab-install.sh join  192.168.10.73 192.168.10.74 ...    # 1..N worker
 MODE=online  ./k8s-lab-install.sh test  192.168.10.73                     # nginx+LB+scale+checklist
+MODE=online  ./k8s-lab-install.sh shell 192.168.10.73 ...                  # SON ADIM: k alias + tab tamalama
 MODE=online  ./k8s-lab-install.sh teardown <ip...>                        # geri alma
 ```
 
@@ -59,6 +60,7 @@ MetalLB havuzu 192.168.10.80-84 (L2).
 | 04 | [docs/04-checklist.md](docs/04-checklist.md) | Paket/node/LB/trafik kontrol case'leri |
 | 05 | [docs/05-rancher-gui.md](docs/05-rancher-gui.md) | Rancher GUI (metakümese) |
 | 06 | [docs/06-geri-alma.md](docs/06-geri-alma.md) | Teardown, tek VM çıkarma, sıfırlama |
+| 07 | [docs/07-kabuk-konforu.md](docs/07-kabuk-konforu.md) | **son adım:** k alias + tab tamamlama |
 
 ## Dersler (kurulumda yaşandı, script'e işlendi)
 - swap → fstab'da KALICI yorumlanmazsa reboot'ta geri açılır, kubelet crash-loop
@@ -73,3 +75,4 @@ MetalLB havuzu 192.168.10.80-84 (L2).
 - (27.11) **Cilium default IPAM havuzu 10.0.0.0/8** → podlar kubeadm `--pod-network-cidr`'a bakmadan 10.0.x alır; hizalamak için KURULUMDA `--set cluster.ipam.cidr=192.168.0.0/16` (mevcut node'da havuz yapışkan — sonra vermenin anlamı yok)
 - (27.11) **kubeadm reset sonrası KUBE-SVC iptables kuralları kalabilir** (kube-proxy graceful durdurulmazsa) → adanmış VM'de `iptables -t nat -F` ile temizle, yoksa eski ClusterIP hash'leri yeni cluster'ın NodePort'larını karıştırmaz ama gürültü + sürpriz
 - (27.11) **Cluster admin: `kuber` (non-root) user** — `/etc/kubernetes` + kubeconfig kuber'a ait (`chown -R kuber:kuber`), kubeadm sudoers NOPASSWD ile kuber tarafından yürütülür; bileşenler systemd ile root çalışır (tam rootless/userns 1.37'de Beta, resmî kubeadm akışı yok — kullanılmaz)
+- (30.11) **root'un `~/.kube/config`'i olmayan node** (kuber-admin kurulumlarda görülür) → düz `kubectl` "localhost:8080 connection refused" verir; son adım `shell` alt-komutu (`docs/07`) bunu `admin.conf`'tan otomatik tamamlar + `k` alias/tab tamamlama kurar

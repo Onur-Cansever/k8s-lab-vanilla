@@ -11,7 +11,8 @@ Yapılanlar (her VM):
 2. `kubeadm reset -f` (cluster üyeliği, sertifikalar, kubelet state)
 3. `dnf -y remove kubelet kubeadm kubectl`
 4. `rm -rf /var/lib/etcd /var/lib/kubelet /etc/kubernetes /root/.kube`
-5. `systemctl stop kubelet`
+5. `rm -f /etc/profile.d/k8s-shell.sh` (kabuk konforu — docs/07)
+6. `systemctl stop kubelet`
 
 > **containerd KALIR** (hedef: tekrar kurulumda hızlı başlamak; ~200 MB imaj
 > deposu istenirse ayrıca temizle: `ctr -n k8s.io images ls -q | xargs -r ctr -n k8s.io images rm`).

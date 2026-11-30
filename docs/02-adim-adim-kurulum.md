@@ -9,7 +9,7 @@
 ## Roll senaryolari
 | Senaryo | Komutlar |
 |---|---|
-| **1 CP + 1 worker** | `base <cp> <w1>` → `init <cp>` → `join <cp> <w1>` → `test <cp>` |
+| **1 CP + 1 worker** | `base <cp> <w1>` → `init <cp>` → `join <cp> <w1>` → `test <cp>` → `shell <tüm ip'ler>` |
 | **1 CP + N worker** | aynisi; `join`'a N worker ip'si verilir |
 
 ```bash
@@ -29,6 +29,9 @@ MODE=online ./k8s-lab-install.sh join 192.168.10.73 192.168.10.74 192.168.10.75
 
 # 4) Test (nginx + LB + scale kaniti)
 MODE=online ./k8s-lab-install.sh test 192.168.10.73
+
+# 5) Kabuk konforu (SON ADIM, tum node'lara: k alias + tab tamalama)
+MODE=online ./k8s-lab-install.sh shell 192.168.10.73 192.168.10.74
 ```
 
 Offline modda `OFD` dizini **her VM'de** aynı yolda olmalı (varsayılan
@@ -163,6 +166,20 @@ kubeadm join 192.168.10.73:6443 --token <token> --discovery-token-ca-cert-hash <
 
 ## ADIM 4 — test
 Bkz. `03-test-senaryosu.md`. Script çıktısı `TEST_PASS` + CHECKLIST ile biter.
+
+## ADIM 5 — shell (son adım: k alias + tab tamamlama)
+```
+SHELL (k alias + tab tamalama): 192.168.10.73
+kubectl tabani: kubectl
+hedef kullanicilar: root kuber
+  root: kubeconfig tamamlandi (kaynak: /etc/kubernetes/admin.conf)
+yazildi: /etc/profile.d/k8s-shell.sh
+--- dogrulama (root): k fonksiyonu: OK | k tab tamalamasi: OK | ornek adaylar: OK
+--- dogrulama (kuber): k fonksiyonu: OK | k tab tamalamasi: OK | ornek adaylar: OK
+SHELL_SETUP_DONE
+SHELL_HEPSI_TAMAM
+```
+Etkinleşme yeni oturumla (`exec bash`); ayrıntı + geri alma: `07-kabuk-konforu.md`.
 
 ## Geri alma
 Bkz. `06-geri-alma.md` (teardown komutu + tek komut).

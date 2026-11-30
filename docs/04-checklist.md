@@ -9,6 +9,7 @@ Controller VM'de (kubeconfig ayarlı) çalıştırın.
 [ ] containerd --version                  # containerd v2.0.14
 [ ] kubeadm version -o short              # v1.37.2
 [ ] ctr -n k8s.io version | head -1       # ctr (2.x)
+[ ] bash -lc 'type k >/dev/null && complete -p k'   # k function + tab tamamlama kurulu (docs/07)
 ```
 
 ## B. Sistem önkoşulları

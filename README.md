@@ -60,7 +60,8 @@ MetalLB havuzu 192.168.10.80-84 (L2).
 | 04 | [docs/04-checklist.md](docs/04-checklist.md) | Paket/node/LB/trafik kontrol case'leri |
 | 05 | [docs/05-rancher-gui.md](docs/05-rancher-gui.md) | Rancher GUI (metakümese) |
 | 06 | [docs/06-geri-alma.md](docs/06-geri-alma.md) | Teardown, tek VM çıkarma, sıfırlama |
-| 07 | [docs/07-kabuk-konforu.md](docs/07-kabuk-konforu.md) | **son adım:** k alias + tab tamamlama |
+| 07 | [docs/07-kabuk-konforu.md](docs/07-kabuk-konforu.md) | k alias + tab tamamlama |
+| 08 | [docs/08-helm-ve-argocd.md](docs/08-helm-ve-argocd.md) | Helm CLI + ArgoCD (resmi helm ile) — kurulum sonrası |
 
 ## Dersler (kurulumda yaşandı, script'e işlendi)
 - swap → fstab'da KALICI yorumlanmazsa reboot'ta geri açılır, kubelet crash-loop

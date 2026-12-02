@@ -1,4 +1,4 @@
-# 07 — Kabuk Konforu (son adım)
+# 07 — Kabuk Konforu (konfor adımı)
 
 `k` = tab tamalamalı kubectl. Node'lara **sistem geneli** kurulur
 (`/etc/profile.d/k8s-shell.sh`), eksik kubeconfig'leri de kullanıcı bazında

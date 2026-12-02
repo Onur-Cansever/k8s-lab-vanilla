@@ -8,16 +8,23 @@ Oracle Linux 8.10 VM'leri üzerinde **kubeadm** ile kurulan; 1 control plane +
 > Online: 1CP+3W, nginx LB dağılım kanıtlı (docs/03).
 > Offline: imaj store'u sıfırlanmış VM'ler **yalnızca yerel cache'ten**
 > kurulu + aynı test `TEST_PASS` (docs/03, offline bölümü).
+> **02.12.2026:** Kurumsal VLAN'lerde iki bağımsız cluster kuruldu (1CP+3W ve 1CP+2W,
+> k8s v1.37.3): MetalLB'siz **NodePort** senaryosu + her cluster'da kendi Rancher'i
+> (docs/09), standart son adım **kurulum özeti** (`summary`, docs/10). Yeni dersler:
+> NTP kapalı kurumsal template (chronyd şart), containerd shim/birim yoksa elle kurulur.
 
 ## Tek giriş noktası
 
 ```bash
 cd scripts
-MODE=online  ./k8s-lab-install.sh base  192.168.10.73 192.168.10.74 ...   # her VM
-MODE=online  ./k8s-lab-install.sh init  192.168.10.73                     # controller
+MODE=online  ./k8s-lab-install.sh base  192.168.10.73 192.168.10.74 ...   # her VM (cgroup v2 varsa reboot+2.pass)
+MODE=online  ./k8s-lab-install.sh init  192.168.10.73                     # controller (SKIP_METALLB=1 → LB yok)
 MODE=online  ./k8s-lab-install.sh join  192.168.10.73 192.168.10.74 ...    # 1..N worker
-MODE=online  ./k8s-lab-install.sh test  192.168.10.73                     # nginx+LB+scale+checklist
-MODE=online  ./k8s-lab-install.sh shell 192.168.10.73 ...                  # SON ADIM: k alias + tab tamalama
+MODE=online SERVICE_TYPE=NodePort ./k8s-lab-install.sh test 192.168.10.73 # nginx+LB/NodePort+scale+checklist
+MODE=online  ./k8s-lab-install.sh kuber 192.168.10.73 ...                  # cluster admin 'kuber' (docs/09)
+MODE=online  ./k8s-lab-install.sh shell 192.168.10.73 ...                  # k alias + tab tamalama
+MODE=online  ./k8s-lab-install.sh rancher 192.168.10.73                    # (ops.) Rancher NodePort 30443 (docs/05)
+CLUSTER_NAME=<ad> ./k8s-lab-install.sh summary 192.168.10.73               # SON ADIM: mini kurulum özeti (docs/10)
 MODE=online  ./k8s-lab-install.sh teardown <ip...>                        # geri alma
 ```
 
@@ -62,6 +69,8 @@ MetalLB havuzu 192.168.10.80-84 (L2).
 | 06 | [docs/06-geri-alma.md](docs/06-geri-alma.md) | Teardown, tek VM çıkarma, sıfırlama |
 | 07 | [docs/07-kabuk-konforu.md](docs/07-kabuk-konforu.md) | k alias + tab tamamlama |
 | 08 | [docs/08-helm-ve-argocd.md](docs/08-helm-ve-argocd.md) | Helm CLI + ArgoCD (resmi helm ile) — kurulum sonrası |
+| 09 | [docs/09-kuber-ve-nodeport.md](docs/09-kuber-ve-nodeport.md) | kuber admin kullanıcısı + MetalLB'siz NodePort senaryosu |
+| 10 | [docs/10-kurulum-ozeti.md](docs/10-kurulum-ozeti.md) | **Standart son adım:** mini kurulum özeti formatı (servis linkleri, admin/parola) |
 
 ## Dersler (kurulumda yaşandı, script'e işlendi)
 - swap → fstab'da KALICI yorumlanmazsa reboot'ta geri açılır, kubelet crash-loop

@@ -19,6 +19,7 @@ ancak **boot argümanı** ve **donanım** kalemlerini elle doğrulayın.
 - x86_64
 - SELinux: `enforcing` kalsa bile çalışır; lab'da `disabled`
 - firewalld: kapalı (veya lab trafiğine açık)
+- **Saat senkronu (NTP/chrony): AÇIK olmalı** — kurumsal OL8 template'lerde chrony kapalı gelir; gerçeikten 1 saat geri saat `kubeadm init`'i `wait-control-plane → ClusterRoleBinding: context deadline exceeded` ile patlatır. `base` adımı `chronyd`'yi açar ve `synchronized: yes` doğrular.
 
 ## Cluster Yönetim Kullanıcısı
 - `kuber` (non-root) — cluster'ın sahibi: `/etc/kubernetes`, `/var/lib/kubelet`, `/var/lib/etcd` + kubeconfig kuber'a ait (`chown -R kuber:kuber`); day-2 operasyon (kubectl/helm) kuber ile

@@ -8,7 +8,13 @@
 #   MODE=online  ./k8s-lab-install.sh join     192.168.10.73 192.168.10.74 192.168.10.75 ...
 #   MODE=online  ./k8s-lab-install.sh test     192.168.10.73
 #   MODE=online  ./k8s-lab-install.sh shell    192.168.10.73 ...  # SON ADIM: k alias + tab tamalama
+#   ./k8s-lab-install.sh kuber    <ip...>      # cluster admin 'kuber' kullanicisi (docs/09)
+#   ./k8s-lab-install.sh rancher  <cp_ip>      # Rancher GUI'yu kendi cluster'inda NodePort ile (docs/05)
 #   MODE=online  ./k8s-lab-install.sh teardown 192.168.10.73 ...
+#
+# ENV: SERVICE_TYPE=NodePort (LB yoksa test NodePort 30080'den kosulur)
+#      SKIP_METALLB=1        (init'te MetalLB kurulumunu atlar)
+#      KUBER_PW/USER         (kuber-setup.sh icin, default kuber/kuber)
 #
 # OFFLINE (OFD dizini her VM'de ayni yolda olmalidir; hedef ortamda internet YOK):
 #   MODE=offline OFD=/root/offline ./k8s-lab-install.sh base <ip...>
@@ -20,6 +26,9 @@
 set -uo pipefail
 MODE="${MODE:-online}"
 OFD="${OFD:-/root/offline}"
+SERVICE_TYPE="${SERVICE_TYPE:-LoadBalancer}"
+SKIP_METALLB="${SKIP_METALLB:-0}"
+NODEPORT="${NODEPORT:-30080}"
 DIR="$(cd "$(dirname "$0")" && pwd)"
 SSH="ssh -o BatchMode=yes -o ConnectTimeout=10"
 SCPN="scp -o BatchMode=yes"
@@ -57,7 +66,7 @@ do_init() {
   local cp=$1
   echo "=================================================="
   echo "INIT (controller): $cp"
-  rsh "$cp" remote-init.sh "KMODE=$MODE" "KOFD=$OFD" "CP_IP=$cp"
+  rsh "$cp" remote-init.sh "KMODE=$MODE" "KOFD=$OFD" "CP_IP=$cp" "SKIP_METALLB=$SKIP_METALLB"
   [ $? -eq 0 ] || exit 1
 }
 
@@ -84,7 +93,7 @@ do_test() {
   local cp=$1
   echo "=================================================="
   echo "TEST (nginx + MetalLB + scale 3->1->3): $cp"
-  rsh "$cp" remote-test.sh "KMODE=$MODE" "KOFD=$OFD"
+  rsh "$cp" remote-test.sh "KMODE=$MODE" "KOFD=$OFD" "SERVICE_TYPE=$SERVICE_TYPE" "NODEPORT=$NODEPORT"
   [ $? -eq 0 ] || { echo ">> TEST BASARISIZ"; exit 1; }
 }
 
@@ -99,6 +108,48 @@ do_shell() {
   done
   [ $fail -eq 0 ] || exit 1
   echo "SHELL_HEPSI_TAMAM"
+}
+
+# ============================= kuber (admin kullanici) =============================
+do_kuber() {
+  local fail=0
+  for ip in "$@"; do
+    echo "=================================================="
+    echo "KUBER (cluster admin kullanici): $ip"
+    if [ -n "${KUBER_PW:-}" ]; then
+      rsh "$ip" kuber-setup.sh "KUBER_PW=${KUBER_PW}"
+    else
+      rsh "$ip" kuber-setup.sh
+    fi
+    [ $? -eq 0 ] || { echo "  >> $ip: KUBER BASARISIZ"; fail=1; }
+  done
+  [ $fail -eq 0 ] || exit 1
+  echo "KUBER_HEPSI_TAMAM"
+}
+
+# ============================= rancher (kendi cluster'inda) =============================
+do_rancher() {
+  local cp=$1
+  echo "=================================================="
+  echo "RANCHER (NodePort, kendi cluster'inda): $cp"
+  rsh "$cp" rancher-standalone.sh "CP_IP=$cp" "RANCHER_HOST=${RANCHER_HOST:-rancher.lab}" "NODEPORT=${RANCHER_NODEPORT:-30443}"
+  [ $? -eq 0 ] || { echo ">> RANCHER BASARISIZ"; exit 1; }
+}
+
+# ============================= summary (SON ADIM) =============================
+# Kurulum bitince standart mini ozet (format: docs/10). Sifre icerir — repoya
+# commit'lenmez, driver'da OZET_DIR altina kaydedilir (default ~/k8s-labs/ozetleri).
+do_summary() {
+  local cp=$1
+  local name="${CLUSTER_NAME:-lab}"
+  local out="${OZET_DIR:-$HOME/k8s-labs/ozetleri}"
+  mkdir -p "$out"
+  local f="$out/${name}-$(date +%Y%m%d-%H%M%S).txt"
+  echo "=================================================="
+  echo "SUMMARY: $cp"
+  rsh "$cp" summary.sh "CLUSTER_NAME=$name" "NOTE=${NOTE:-}" "RANCHER_HOST=${RANCHER_HOST:-rancher.lab}" | tee "$f"
+  grep -q "OZET_BITI" "$f" || { echo ">> OZET EKSIK"; exit 1; }
+  echo "OZET_KAYDEDILDI: $f"
 }
 
 # ============================= teardown =============================
@@ -123,6 +174,9 @@ case "${1:-help}" in
   join)     shift; [ $# -ge 2 ] || { echo "join: <cp_ip> <worker_ip...>"; exit 2; }; do_join "$@" ;;
   test)     shift; [ $# -ge 1 ] || { echo "test: cp ip gerekli"; exit 2; }; do_test "$@" ;;
   shell)    shift; [ $# -ge 1 ] || { echo "shell: en az 1 ip"; exit 2; }; do_shell "$@" ;;
+  kuber)    shift; [ $# -ge 1 ] || { echo "kuber: en az 1 ip"; exit 2; }; do_kuber "$@" ;;
+  rancher)  shift; [ $# -ge 1 ] || { echo "rancher: cp ip gerekli"; exit 2; }; do_rancher "$@" ;;
+  summary)  shift; [ $# -ge 1 ] || { echo "summary: cp ip gerekli (CLUSTER_NAME=... env)"; exit 2; }; do_summary "$@" ;;
   teardown) shift; do_teardown "$@" ;;
-  *) sed -n '2,20p' "$0"; exit 2 ;;
+  *) sed -n '2,24p' "$0"; exit 2 ;;
 esac

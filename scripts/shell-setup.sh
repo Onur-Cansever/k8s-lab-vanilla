@@ -163,8 +163,13 @@ for u in $USERS; do
     declare -f kaz >/dev/null && echo "  kaz fonksiyonu    : OK" || echo "  kaz fonksiyonu    : YOK"
     # canli tamalama ornegi: "k get no" -> nodes
     out=$($__K8S_CMD __complete get no "" 2>/dev/null | sed "/^:/d; s/\t.*//")
-    [ -n "$out" ] && echo "  ornek adaylar     : OK ($(echo "$out" | head -2 | tr "\n" " "))" \
-      || { echo "  cluster erisimi   : YOK (kubeconfig?)"; exit 1; }
+    if [ -n "$out" ]; then
+      echo "  ornek adaylar     : OK ($(echo "$out" | head -2 | tr "\n" " "))"
+    elif [ -f /etc/kubernetes/admin.conf ] || [ -f /etc/rancher/k3s/k3s.yaml ]; then
+      echo "  cluster erisimi   : YOK (kubeconfig?) — kontrol node icin HATA"; exit 1
+    else
+      echo "  worker node       : OK (kubeconfig beklenmez, alias+tamalama yeterli)"
+    fi
     ns=$($__K8S_CMD get ns --no-headers 2>/dev/null | wc -l)
     [ "$ns" -gt 0 ] && echo "  ns adaylari (kaz) : OK ($ns ns)" || echo "  ns adaylari (kaz) : 0"
   ' || fail=1

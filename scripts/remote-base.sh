@@ -6,6 +6,22 @@ echo "[0/6] k3s kalintisi varsa kaldir"
 if command -v k3s-uninstall.sh >/dev/null; then k3s-uninstall.sh >/dev/null 2>&1 || true; fi
 rm -rf /var/lib/rancher/k3s /etc/rancher 2>/dev/null || true
 
+echo "[0b/6] SELinux + firewalld kapali (docs/01 gereksinimi; reboot zaten cgroup icin gerekli)"
+getenforce 2>/dev/null | grep -qi "^disabled$" || { setenforce 0 2>/dev/null || true; sed -i 's/^SELINUX=.*/SELINUX=disabled/' /etc/selinux/config; }
+systemctl is-active --quiet firewalld && { systemctl disable --now firewalld; echo "  firewalld kapatildi"; } || echo "  firewalld zaten kapali"
+echo "  SELinux: $(getenforce 2>/dev/null) (kalici: $(grep '^SELINUX=' /etc/selinux/config))"
+
+echo "[0c/6] saat senkronu — STANDART: chronyd (kurumsal OL8 template'lerde NTP kapali gelir; kubeadm bootstrap'i bozar)"
+# ntpd varsa KAPAT — politika: her zaman chronyd
+for svc in ntpd ntp; do
+  systemctl is-active --quiet "$svc" 2>/dev/null && { systemctl disable --now "$svc" 2>/dev/null; echo "  $svc kapatildi (yerine chronyd)"; }
+  systemctl is-enabled --quiet "$svc" 2>/dev/null && systemctl disable "$svc" 2>/dev/null
+done
+systemctl is-active --quiet chronyd || systemctl is-enabled --quiet chronyd || { rpm -q chrony >/dev/null 2>&1 || dnf -y -q install chrony; systemctl enable --now chronyd >/dev/null 2>&1; }
+chronyc -a makestep >/dev/null 2>&1; sleep 3; chronyc -a burst 4/10 >/dev/null 2>&1; sleep 4
+timedatectl | grep -q "synchronized: yes" || { echo "  HATA: chrony senkron edilemedi"; exit 1; }
+echo "  saat: $(date '+%F %T %z') (chronyd senkron)"
+
 echo "[1/6] swap kalici kapali"
 sed -i -E "s|^([[:alnum:]_/.-]+[[:space:]]+[[:alnum:]_-]+[[:space:]]+)swap\b|\1#K8S-OFF swap|" /etc/fstab
 swapoff -a 2>/dev/null || true
@@ -30,11 +46,44 @@ else
   tar -xzf /tmp/ctd.tar.gz -C /tmp/
 fi
 install -m755 /tmp/bin/containerd /usr/local/bin/containerd
+# shim ve ctr SART: runcv2 shim'i tarball'da gelir, tek basina containerd yetmez
+# ("runtime io.containerd.runc.v2 binary not installed" → static pod'lar ayağa kalkmaz)
+install -m755 /tmp/bin/containerd-shim-runc-v2 /tmp/bin/ctr /usr/local/bin/
+[ -x /usr/local/bin/containerd-shim-runc-v2 ] || { echo "  HATA: containerd-shim-runc-v2 kurulamadi"; exit 1; }
+command -v runc >/dev/null || dnf -y -q install runc
 mkdir -p /etc/containerd
 grep -q "^version = 3" /etc/containerd/config.toml 2>/dev/null || /usr/local/bin/containerd config default > /etc/containerd/config.toml
+# OL8 kurumsal template'lerde containerd paketi/uni YOK olabilir — birim yoksa yaz
+if ! systemctl cat containerd.service >/dev/null 2>&1; then
+  cat > /etc/systemd/system/containerd.service <<'UNIT'
+[Unit]
+Description=containerd container runtime
+Documentation=https://containerd.io
+After=network.target local-fs.target
+
+[Service]
+ExecStartPre=-/sbin/modprobe overlay
+ExecStart=/usr/local/bin/containerd
+Type=notify
+Delegate=yes
+KillMode=process
+Restart=always
+RestartSec=5
+LimitNPROC=infinity
+LimitCORE=infinity
+LimitNOFILE=1048576
+TasksMax=infinity
+OOMScoreAdjust=-999
+
+[Install]
+WantedBy=multi-user.target
+UNIT
+  echo "  containerd.service birimi olusturuldu (yoktu)"
+fi
 mkdir -p /etc/systemd/system/containerd.service.d
 printf '[Service]\nExecStart=\nExecStart=/usr/local/bin/containerd\n' > /etc/systemd/system/containerd.service.d/override.conf
 systemctl daemon-reload
+systemctl enable containerd >/dev/null 2>&1 || true
 systemctl restart containerd
 sleep 3
 systemctl is-active containerd | grep -q active || { echo "  HATA: containerd calismiyor"; exit 1; }

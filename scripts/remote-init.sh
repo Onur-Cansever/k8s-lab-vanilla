@@ -37,7 +37,10 @@ else
 fi
 for i in $(seq 1 24); do kubectl -n kube-system get pods 2>/dev/null | grep -q "cilium" && kubectl get nodes 2>/dev/null | grep -q Ready && break; sleep 10; done
 
-echo "[5/5] MetalLB (controller ayakta beklenir, sonra pool)"
+echo "[5/5] MetalLB (SKIP_METALLB=${SKIP_METALLB:-0})"
+if [ "${SKIP_METALLB:-0}" = "1" ]; then
+  echo "  atlandi — NodePort senaryosu (LB gereksinimi yok)"
+else
 if [ "$KMODE" = "offline" ]; then kubectl apply -f "$KOFD/vanilla/metallb-native.yaml"; else kubectl apply -f https://raw.githubusercontent.com/metallb/metallb/v0.16.2/config/manifests/metallb-native.yaml; fi
 # worker yokken controller pod taint'e takilir → toleration ekle
 D=$(kubectl -n metallb-system get deploy -o jsonpath='{.items[0].metadata.name}' 2>/dev/null)
@@ -62,5 +65,6 @@ for i in 1 2 3 4 5 6; do
   kubectl apply -f /tmp/metallb-pool.yaml 2>&1 | grep -qE "created|unchanged" && { echo "  pool OK (deneme=$i)"; break; }
   sleep 15
 done
+fi
 kubectl get nodes
 echo "INIT_DONE $CP_IP"

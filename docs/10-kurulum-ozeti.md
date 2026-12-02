@@ -45,7 +45,9 @@ Rapor **Markdown formatındadır** — chat/ticket/wiki'ye olduğu gibi yapışt
 ```
 (k3s varyantında `Dağıtım` satırı `k3s v... · CNI: flannel + kube-proxy (k3s gömülü)` gösterir;
 node rolleri `server(cp)/(agent)` etiketlenir; test logu `/root/.rsh-remote-k3s-test.sh.log`.)
-Son satırdaki `OZET_BITI` işareti HTML yorumudur: render'da görünmez, driver bütünlük kontrolü için kullanır.
+Servis tablosu **gerçeği yansıtır**: nginx testi `TEST_PASS → TEMIZLIK_OK` ile bittiyse
+`nginx-lab` artık yoktur (test kalıntısı turnkey teslimde silinir) — dağılım kanıtı test
+logundadır. Son satırdaki `OZET_BITI` işareti HTML yorumudur: render'da görünmez, driver bütünlük kontrolü için kullanır.
 
 ## Kurallar
 1. **Sıra:** `... test → kuber → shell → rancher (varsa) → summary`. Özet en son koşar ki Rancher/parola alanları dolsun; Rancher sonra kurulursa **özet yeniden üretilir**.

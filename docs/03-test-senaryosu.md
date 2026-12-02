@@ -84,6 +84,29 @@ TEST_PASS
 Aynı senaryo K3s cluster'ında da ölçülmüştür: bkz. `k8s-lab-k3s/docs/03-test-senaryosu.md`
 (12 istek: 7/2/3; scale 1→3: 2/4/4).
 
+## Servis türü: LoadBalancer | NodePort
+`SERVICE_TYPE=NodePort` (+`SKIP_METALLB=1`): MetalLB adımı tamamen atlanır, erişim
+`http://<node-ip>:<NODEPORT>` (default 30080) — her node IP'sinden aynı cevap. Manuel
+adımlarda yukarıdaki Service bloğunu `type: NodePort` + `nodePort: 30080` yapın ve `IP`
+yerine `$NODE_IP:$NODEPORT` kullanın. `SERVICE_TYPE=LoadBalancer` (default) eski akıştır.
+
+## Temizlik — test kalıntısı bırakma (turnkey teslim)
+**TEST_PASS** sonrası `remote-test.sh`, `nginx-lab` namespace'ini otomatik siler ve
+`TEMIZLIK_OK` basar. Gerekçe: dağılım/scale kanıtı zaten `/root/.rsh-remote-test.sh.log`
+içinde; anahtar teslim cluster'da test nginx'i dönmemek üzere kaldırılır.
+- **Arızada** (`set -e` TEST_PASS'tan önce kopar) → namespace teshis için yerinde kalır.
+- **Teşhis modu**: `KEEP_TEST=1 ./k8s-lab-install.sh test <cp>` → nginx-lab korunur.
+
+## ÖLÇÜLMÜŞ SONUÇ — NodePort (02.12.2026, v1.37.3 + cilium 1.20.5)
+```
+VLAN116 1CP+3W  erisim: http://172.30.16.50:30080 (SKIP_METALLB=1)
+  dagilim 12 istek:  13 / 9 / 10  (3 pod)
+  scale 3->1:        200 200 200 200 200
+  scale 1->3:        4 / 5 / 1    endpoints: 3
+  TEST_PASS → TEMIZLIK_OK (nginx-lab silindi)
+VLAN124 1CP+2W  erisim: http://172.30.24.50:30080 — ayni sonuc, TEST_PASS → TEMIZLIK_OK
+```
+
 ## ÖLÇÜLMÜŞ SONUÇ — OFFLINE (24.11.2026)
 Aynı VM'ler; önce teardown + **imaj store'u tamamen silindi**
 (`ctr -n k8s.io images ls` = 0), ardından kurulum **yalnızca

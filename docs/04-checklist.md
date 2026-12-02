@@ -64,6 +64,16 @@ IP=$(kubectl -n nginx-lab get svc nginx-lb -o jsonpath='{.status.loadBalancer.in
 | LB IP doğru mü? | `arp -n` (worker'da) veya `ip neigh` | LB IP'si bir node'un MAC'ine cevap veriyor (L2) |
 | Swap geri geldi mi? | `swapon --show` | 0 (reboot sonrası da!) |
 
-## Başarılı kurulum = A-E'nin tamamı yeşil
-Script'in `test` sub-komutu A-E'yi otomatik koşar ve `TEST_PASS` +
-CHECKLIST bloğu basar.
+## G. Test kalıntısı kontrolü (turnkey teslim)
+TEST_PASS sonrası script `nginx-lab` namespace'ini **otomatik siler** (kanıt logda kalır):
+```bash
+[ ] grep TEMIZLIK_OK /root/.rsh-remote-test.sh.log   # temizlik tamam
+[ ] kubectl get ns nginx-lab                         # 'not found' BEKLENİR (kalıntı yok)
+[ ] kubectl get pods -A | grep -v kube-system | grep -v cattle-system   # boş (test nginx'i yok)
+```
+`KEEP_TEST=1` ile koştuysanız nginx-lab korunur (teşhis modu); arıza halinde de namespace
+teshis için yerinde kalır.
+
+## Başarılı kurulum = A-E'nin tamamı yeşil + G temiz
+Script'in `test` sub-komutu A-E'yi otomatik koşar; `TEST_PASS` + CHECKLIST bloğu basar ve
+son adım `nginx-lab`'i silar (`TEMIZLIK_OK`).

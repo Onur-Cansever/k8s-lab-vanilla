@@ -113,3 +113,17 @@ echo "  [x] dagilim 12 istek -> $NPOTS pod"
 echo "  [x] scale 3->1: 5/5 HTTP 200"
 echo "  [x] scale 1->3: 10 istek dagildi"
 echo "TEST_PASS"
+
+# Test kalintisi birakma (turnkey): kanit $LOG'da zaten; nginx-lab silinir.
+# Ariza halinde (set -e) buraya gelinmez -> namespace teshis icin yerinde kalir.
+if [ "${KEEP_TEST:-0}" = "1" ]; then
+  echo "KEEP_TEST=1 — nginx-lab korundu (teshis modu)"
+else
+  echo ">> Temizlik: nginx-lab siliniyor (kanit: $LOG)"
+  kubectl delete ns nginx-lab --wait=true --timeout=180s 2>&1 | tail -1
+  if kubectl get ns nginx-lab >/dev/null 2>&1; then
+    echo "TEMIZLIK_HATA (nginx-lab hala var)"
+  else
+    echo "TEMIZLIK_OK"
+  fi
+fi

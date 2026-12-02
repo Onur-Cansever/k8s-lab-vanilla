@@ -1,7 +1,7 @@
 #!/bin/bash
-# summary.sh — CONTROLLER'da kosar: kurulum sonu mini ozet (format: docs/10)
+# summary.sh — CONTROLLER'da kosar: kurulum sonu raporu, MARKDOWN (format: docs/10)
 # ENV: CLUSTER_NAME (zorunlu) | NOTE (opsiyonel) | RANCHER_HOST (default rancher.lab)
-# Driver kaydedip ekrana basar: ./k8s-lab-install.sh summary <cp_ip>
+# Driver kaydedip ekrana basar: ./k8s-lab-install.sh summary <cp_ip>  -> .md dosyasi
 set -uo pipefail
 CLUSTER_NAME="${CLUSTER_NAME:-lab}"
 RANCHER_HOST="${RANCHER_HOST:-rancher.lab}"
@@ -24,43 +24,58 @@ SVCCIDR=$(printf '%s' "$CC" | grep -oP 'serviceSubnet:\s*\K\S+' | head -1)
 PODACT=$(kubectl get pods -A -o jsonpath='{range .items[*]}{.status.podIP}{"\n"}{end}' 2>/dev/null | grep -oP '^\d+\.\d+' | head -1)
 PODNOTE=""
 if [ -n "$PODACT" ] && [ "${PODCIDR%%.*}" != "${PODACT%%.*}" ]; then
-  PODNOTE=" (Cilium IPAM gercek: ${PODACT}.0.0/16 — kubeadm podSubnet'tan bagimsiz)"
+  PODNOTE=" — Cilium IPAM gercek: ${PODACT}.0.0/16 (kubeadm podSubnet'tan bagimsiz)"
 fi
 
-if grep -q TEST_PASS /root/.rsh-remote-test.sh.log 2>/dev/null; then T="TEST_PASS (nginx 3->1->3 dagilim kaniti; log: /root/.rsh-remote-test.sh.log)"
-elif [ -s /root/.rsh-remote-test.sh.log ]; then T="Dikkat: test loginda TEST_PASS yok — /root/.rsh-remote-test.sh.log"
-else T="test kosulmadi"; fi
+if grep -q TEST_PASS /root/.rsh-remote-test.sh.log 2>/dev/null; then
+  T="**TEST_PASS** — nginx 3→1→3 ölçek + dağılım kanıtı (log: \`/root/.rsh-remote-test.sh.log\`)"
+elif [ -s /root/.rsh-remote-test.sh.log ]; then T="⚠ Dikkat: test logunda TEST_PASS yok — \`/root/.rsh-remote-test.sh.log\`"
+else T="test koşulmadı"; fi
 
 if id kuber >/dev/null 2>&1; then
   KH=$(getent passwd kuber | cut -d: -f6)
-  KU="kuber/kuber  wheel + sudo NOPASSWD (kubeadm,kubectl)  kubeconfig: ~kuber/.kube/config $([ -s "$KH/.kube/config" ] && echo [OK] || echo [YOK])"
-else KU="kuber yok — ./k8s-lab-install.sh kuber <ip...> kosun"; fi
+  KU="kuber / kuber — wheel + sudo NOPASSWD (kubeadm,kubectl); kubeconfig \`~kuber/.kube/config\` **$([ -s "$KH/.kube/config" ] && echo OK || echo YOK)**"
+else KU="kuber yok — \`./k8s-lab-install.sh kuber <ip...>\` koşun"; fi
 
-RUI=""
+RURL="—"; RINFO="—"
 if kubectl -n cattle-system get svc rancher >/dev/null 2>&1; then
   RNP=$(kubectl -n cattle-system get svc rancher -o jsonpath='{.spec.ports[0].nodePort}' 2>/dev/null)
   RPW=$(grep -oP 'BOOTSTRAP_PW=\K\S+' /root/rancher-pw.txt 2>/dev/null || echo "?")
   RHC=$(curl -sk -o /dev/null -w '%{http_code}' "https://$CP:${RNP:-30443}/healthz" --max-time 8 2>/dev/null || echo 000)
-  RUI="  Rancher UI  https://$CP:${RNP:-30443}/   login: admin  parola: $RPW   (self-signed; healthz=$RHC; hosts: $CP $RANCHER_HOST)"
+  RURL="https://$CP:${RNP:-30443}/"
+  RINFO="admin / \`$RPW\` (healthz=$RHC, self-signed; hosts: \`$CP $RANCHER_HOST\`)"
 fi
 
-echo "========================================"
-echo "KURULUM OZETI — $CLUSTER_NAME"
-echo "========================================"
-echo "Tarih        : $(date '+%Y-%m-%d %H:%M:%S %z')"
-echo "Dagitim      : vanilla kubeadm ${VER:-?} | CNI: $CNI | LB: $LB"
-echo "Node'lar ($(kubectl get nodes --no-headers 2>/dev/null | wc -l) Ready $(kubectl get nodes --no-headers 2>/dev/null | awk '$2=="Ready"' | wc -l)/$(kubectl get nodes --no-headers 2>/dev/null | wc -l)):"
-kubectl get nodes -o wide --no-headers 2>/dev/null | awk '{r="(worker)"; if (index($3,"control-plane")) r="control-plane"; print "  " $1 "  " $6 "  " r "  " $2 "  " $5}'
-echo "Ag           : pod=${PODCIDR:-?}${PODNOTE} service=${SVCCIDR:-?}"
-echo "Servisler    :"
-echo "  kube-api    https://$CP:6443"
+NTOT=$(kubectl get nodes --no-headers 2>/dev/null | wc -l)
+NRDY=$(kubectl get nodes --no-headers 2>/dev/null | awk '$2=="Ready"' | wc -l)
+
+echo "# Kurulum Özeti — $CLUSTER_NAME"
+echo
+echo "- **Tarih**: $(date '+%Y-%m-%d %H:%M:%S %z')"
+echo "- **Dağıtım**: vanilla kubeadm ${VER:-?} · CNI: $CNI · LB: $LB"
+echo "- **Ağ**: pod=\`${PODCIDR:-?}\`${PODNOTE} · service=\`${SVCCIDR:-?}\`"
+echo "- **Test**: $T"
+echo "- **Not**: ${NOTE:-—}"
+echo
+echo "## Nodelar ($NRDY/$NTOT Ready)"
+echo
+echo "| Node | IP | Rol | Durum | Sürüm |"
+echo "|---|---|---|---|---|"
+kubectl get nodes -o wide --no-headers 2>/dev/null | awk '{r="(worker)"; if (index($3,"control-plane")) r="control-plane"; printf "| %s | %s | %s | %s | %s |\n", $1, $6, r, $2, $5}'
+echo
+echo "## Servisler"
+echo
+echo "| Servis | Erişim | Tür | Not |"
+echo "|---|---|---|---|"
+echo "| kube-api | \`https://$CP:6443\` | — | kubectl buraya bağlanır |"
 kubectl get svc -A --no-headers 2>/dev/null | awk -v ip="$CP" '$1!="cattle-system" && ($3=="NodePort" || $3=="LoadBalancer") {
   p=$6; np=""; if (index(p,":")) { split(p,a,":"); np=a[2]; sub(/\/.*/,"",np) }
   ext=($5=="<none>"?ip:$5);
-  printf "  %-12s http://%s:%s  (%s %s/%s)\n", $2, ext, (np!=""?np:"80"), $3, $1, $2 }'
-[ -n "$RUI" ] && echo "$RUI"
-echo "Kullanicilar : $KU"
-echo "Test         : $T"
-echo "Not          : ${NOTE:-—}"
-echo "========================================"
-echo "OZET_BITI $CLUSTER_NAME"
+  printf "| %s | `http://%s:%s` | %s | %s/%s |\n", $2, ext, (np!=""?np:"80"), $3, $1, $2 }'
+echo "| **Rancher UI** | \`$RURL\` | NodePort | $RINFO |"
+echo
+echo "## Kullanıcılar"
+echo
+echo "- $KU"
+echo
+echo "<!-- OZET_BITI $CLUSTER_NAME -->"

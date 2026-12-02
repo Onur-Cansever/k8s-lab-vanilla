@@ -10,29 +10,42 @@ CLUSTER_NAME=vlan116-uygulamasrv ./k8s-lab-install.sh summary 172.30.16.50   # v
 CLUSTER_NAME=vlan116-k3s         ./k3s-lab-install.sh summary 172.30.16.50   # k3s
 # env: NOTE="..." (opsiyonel serbest not), OZET_DIR (default ~/k8s-labs/ozetleri), RANCHER_HOST
 ```
-Çıktı hem ekrana basılır hem `OZET_DIR/<CLUSTER_NAME>-<zaman>.txt` dosyasına kaydedilir.
+Çıktı hem ekrana basılır hem `OZET_DIR/<CLUSTER_NAME>-<zaman>.md` dosyasına kaydedilir.
+Rapor **Markdown formatındadır** — chat/ticket/wiki'ye olduğu gibi yapıştırılabilir.
 
 ## Sabit format (script'in çıktısı budur — alanlar eksilmez)
+```markdown
+# Kurulum Özeti — <cluster-adi>
+
+- **Tarih**: YYYY-MM-DD HH:MM:SS +03
+- **Dağıtım**: vanilla kubeadm v1.37.x · CNI: cilium 1.20.5 (kube-proxy replacement) · LB: NodePort (MetalLB kurulmadi)
+- **Ağ**: pod=`192.168.0.0/16` · service=`10.96.0.0/12`
+- **Test**: **TEST_PASS** — nginx 3→1→3 ölçek + dağılım kanıtı (log: `/root/.rsh-remote-test.sh.log`)
+- **Not**: —
+
+## Nodelar (N/N Ready)
+
+| Node | IP | Rol | Durum | Sürüm |
+|---|---|---|---|---|
+| <node> | <ip> | control-plane/(worker) | Ready | v1.37.x |
+
+## Servisler
+
+| Servis | Erişim | Tür | Not |
+|---|---|---|---|
+| kube-api | `https://<cp>:6443` | — | kubectl buraya bağlanır |
+| <svc> | `http://<cp>:<nodeport>` | NodePort | <ns>/<svc> |
+| **Rancher UI** | `https://<cp>:30443/` | NodePort | admin / `<bootstrap-pw>` (healthz=200, self-signed; hosts: <cp-ip> <rancher-host>) |
+
+## Kullanıcılar
+
+- kuber / kuber — wheel + sudo NOPASSWD (kubeadm,kubectl); kubeconfig `~kuber/.kube/config` **OK**
+
+<!-- OZET_BITI <cluster-adi> -->
 ```
-========================================
-KURULUM OZETI — <cluster-adi>
-========================================
-Tarih        : YYYY-MM-DD HH:MM:SS +03
-Dagitim      : vanilla kubeadm v1.37.x | CNI: cilium 1.20.5 (kube-proxy replacement) | LB: NodePort (MetalLB kurulmadi)
-Node'lar (N Ready N/N):
-  <node>  <ip>  <control-plane|(worker)>  Ready  v1.37.x
-Ag           : pod=192.168.0.0/16 service=10.96.0.0/12
-Servisler    :
-  kube-api    https://<cp>:6443
-  <svc>       http://<cp>:<nodeport>  (NodePort <ns>/<svc>)
-  Rancher UI  https://<cp>:30443/   login: admin  parola: <bootstrap-pw>   (self-signed; healthz=200; hosts: <cp-ip> <rancher-host>)
-Kullanicilar : kuber/kuber  wheel + sudo NOPASSWD (kubeadm,kubectl)  kubeconfig: ~kuber/.kube/config [OK]
-Test         : TEST_PASS (nginx 3->1->3 dagilim kaniti; log: /root/.rsh-remote-test.sh.log)
-Not          : —
-========================================
-```
-(k3s varyantında `Dagitim` satırı `k3s v... | CNI: flannel + kube-proxy (k3s gomulu)` gösterir;
+(k3s varyantında `Dağıtım` satırı `k3s v... · CNI: flannel + kube-proxy (k3s gömülü)` gösterir;
 node rolleri `server(cp)/(agent)` etiketlenir; test logu `/root/.rsh-remote-k3s-test.sh.log`.)
+Son satırdaki `OZET_BITI` işareti HTML yorumudur: render'da görünmez, driver bütünlük kontrolü için kullanır.
 
 ## Kurallar
 1. **Sıra:** `... test → kuber → shell → rancher (varsa) → summary`. Özet en son koşar ki Rancher/parola alanları dolsun; Rancher sonra kurulursa **özet yeniden üretilir**.

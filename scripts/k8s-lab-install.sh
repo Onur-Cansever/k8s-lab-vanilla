@@ -144,7 +144,7 @@ do_summary() {
   local name="${CLUSTER_NAME:-lab}"
   local out="${OZET_DIR:-$HOME/k8s-labs/ozetleri}"
   mkdir -p "$out"
-  local f="$out/${name}-$(date +%Y%m%d-%H%M%S).txt"
+  local f="$out/${name}-$(date +%Y%m%d-%H%M%S).md"
   echo "=================================================="
   echo "SUMMARY: $cp"
   rsh "$cp" summary.sh "CLUSTER_NAME=$name" "NOTE=${NOTE:-}" "RANCHER_HOST=${RANCHER_HOST:-rancher.lab}" | tee "$f"

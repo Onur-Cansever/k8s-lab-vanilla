@@ -10,6 +10,7 @@
 #   MODE=online  ./k8s-lab-install.sh shell    192.168.10.73 ...  # SON ADIM: k alias + tab tamalama
 #   ./k8s-lab-install.sh kuber    <ip...>      # cluster admin 'kuber' kullanicisi (docs/09)
 #   ./k8s-lab-install.sh rancher  <cp_ip>      # Rancher GUI'yu kendi cluster'inda NodePort ile (docs/05)
+#   ./k8s-lab-install.sh argocd   <cp_ip>      # ArgoCD helm (NodePort 32080, admin/admin1, exec acik — docs/08)
 #   MODE=online  ./k8s-lab-install.sh teardown 192.168.10.73 ...
 #
 # ENV: SERVICE_TYPE=NodePort (LB yoksa test NodePort 30080'den kosulur)
@@ -136,6 +137,17 @@ do_rancher() {
   [ $? -eq 0 ] || { echo ">> RANCHER BASARISIZ"; exit 1; }
 }
 
+# ============================= argocd (Helm, GitOps) =============================
+# Sabit varsayilanlar (docs/08): NodePort 32080, exec.enabled + rbac exec politikasi,
+# admin/admin1 (bcrypt). values.yaml -> CP'de /home/kuber/helm/argocd/values.yaml.
+do_argocd() {
+  local cp=$1
+  echo "=================================================="
+  echo "ARGOCD (helm argo/argo-cd, NodePort ${ARGOCD_NODEPORT:-32080}): $cp"
+  rsh "$cp" argocd-standalone.sh "ARGO_NODEPORT=${ARGOCD_NODEPORT:-32080}"
+  [ $? -eq 0 ] || { echo ">> ARGOCD BASARISIZ"; exit 1; }
+}
+
 # ============================= summary (SON ADIM) =============================
 # Kurulum bitince standart mini ozet (format: docs/10). Sifre icerir — repoya
 # commit'lenmez, driver'da OZET_DIR altina kaydedilir (default ~/k8s-labs/ozetleri).
@@ -176,6 +188,7 @@ case "${1:-help}" in
   shell)    shift; [ $# -ge 1 ] || { echo "shell: en az 1 ip"; exit 2; }; do_shell "$@" ;;
   kuber)    shift; [ $# -ge 1 ] || { echo "kuber: en az 1 ip"; exit 2; }; do_kuber "$@" ;;
   rancher)  shift; [ $# -ge 1 ] || { echo "rancher: cp ip gerekli"; exit 2; }; do_rancher "$@" ;;
+  argocd)   shift; [ $# -ge 1 ] || { echo "argocd: cp ip gerekli"; exit 2; }; do_argocd "$@" ;;
   summary)  shift; [ $# -ge 1 ] || { echo "summary: cp ip gerekli (CLUSTER_NAME=... env)"; exit 2; }; do_summary "$@" ;;
   teardown) shift; do_teardown "$@" ;;
   *) sed -n '2,24p' "$0"; exit 2 ;;

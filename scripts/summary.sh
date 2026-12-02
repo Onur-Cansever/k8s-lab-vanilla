@@ -46,6 +46,16 @@ if kubectl -n cattle-system get svc rancher >/dev/null 2>&1; then
   RINFO="admin / \`$RPW\` (healthz=$RHC, self-signed; hosts: \`$CP $RANCHER_HOST\`)"
 fi
 
+AURL="—"; ANOTE="—"
+if kubectl -n argocd get svc argocd-server >/dev/null 2>&1; then
+  ANP=$(kubectl -n argocd get svc argocd-server -o jsonpath='{.spec.ports[0].nodePort}' 2>/dev/null)
+  ASCHEME=http
+  curl -sk --max-time 4 "https://$CP:${ANP:-32080}/healthz" -o /dev/null 2>/dev/null && ASCHEME=https
+  AHC=$(curl -k -o /dev/null -w '%{http_code}' "$ASCHEME://$CP:${ANP:-32080}/healthz" --max-time 8 2>/dev/null || echo 000)
+  AURL="$ASCHEME://$CP:${ANP:-32080}/"
+  ANOTE="admin / admin1 (healthz=$AHC; exec acik; values: \`~kuber/helm/argocd/values.yaml\`)"
+fi
+
 NTOT=$(kubectl get nodes --no-headers 2>/dev/null | wc -l)
 NRDY=$(kubectl get nodes --no-headers 2>/dev/null | awk '$2=="Ready"' | wc -l)
 
@@ -68,11 +78,12 @@ echo
 echo "| Servis | Erişim | Tür | Not |"
 echo "|---|---|---|---|"
 echo "| kube-api | \`https://$CP:6443\` | — | kubectl buraya bağlanır |"
-kubectl get svc -A --no-headers 2>/dev/null | awk -v ip="$CP" '$1!="cattle-system" && ($3=="NodePort" || $3=="LoadBalancer") {
+kubectl get svc -A --no-headers 2>/dev/null | awk -v ip="$CP" '$1!="cattle-system" && $1!="argocd" && ($3=="NodePort" || $3=="LoadBalancer") {
   p=$6; np=""; if (index(p,":")) { split(p,a,":"); np=a[2]; sub(/\/.*/,"",np) }
   ext=($5=="<none>"?ip:$5);
   printf "| %s | `http://%s:%s` | %s | %s/%s |\n", $2, ext, (np!=""?np:"80"), $3, $1, $2 }'
 echo "| **Rancher UI** | \`$RURL\` | NodePort | $RINFO |"
+[ "$AURL" != "—" ] && echo "| **ArgoCD UI** | \`$AURL\` | NodePort | $ANOTE |"
 echo
 echo "## Kullanıcılar"
 echo
